@@ -43,7 +43,7 @@ namespace Xamarin.Android.Build.Tests
 		/// </summary>
 		ITaskItem [] ParseAdbDevicesOutput (MockGetAvailableAndroidDevices task, List<string> lines)
 		{
-			var method = typeof (MockGetAvailableAndroidDevices).GetMethod ("ParseAdbDevicesOutput", BindingFlags.NonPublic | BindingFlags.Instance);
+			var method = typeof (GetAvailableAndroidDevices).GetMethod ("ParseAdbDevicesOutput", BindingFlags.NonPublic | BindingFlags.Instance);
 			Assert.IsNotNull (method, "ParseAdbDevicesOutput method should exist");
 			var result = (List<ITaskItem>) method.Invoke (task, [lines]);
 			return result.ToArray ();
