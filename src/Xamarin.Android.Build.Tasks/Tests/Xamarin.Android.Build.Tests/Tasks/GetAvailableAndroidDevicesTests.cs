@@ -31,6 +31,47 @@ namespace Xamarin.Android.Build.Tests
 		}
 
 		[Test]
+		public void ParseRealWorldData ()
+		{
+			var task = new GetAvailableAndroidDevices {
+				BuildEngine = engine,
+			};
+
+			// Real data from adb devices -l
+			var lines = new List<string> {
+				"List of devices attached",
+				"0A041FDD400327         device product:redfin model:Pixel_5 device:redfin transport_id:2",
+				"emulator-5554          device product:sdk_gphone64_x86_64 model:sdk_gphone64_x86_64 device:emu64xa transport_id:1"
+			};
+
+			var devices = ParseAdbDevicesOutput (task, lines);
+
+			Assert.AreEqual (2, devices.Length, "Should return two devices");
+
+			// First device: Pixel 5 (physical device)
+			var device1 = devices [0];
+			Assert.AreEqual ("0A041FDD400327", device1.ItemSpec, "Device serial should match");
+			Assert.AreEqual ("Device", device1.GetMetadata ("Type"), "Type should be Device");
+			Assert.AreEqual ("Online", device1.GetMetadata ("Status"), "Status should be Online");
+			Assert.AreEqual ("Pixel 5", device1.GetMetadata ("Description"), "Description should be 'Pixel 5'");
+			Assert.AreEqual ("Pixel_5", device1.GetMetadata ("Model"), "Model metadata should be 'Pixel_5'");
+			Assert.AreEqual ("redfin", device1.GetMetadata ("Product"), "Product metadata should be 'redfin'");
+			Assert.AreEqual ("redfin", device1.GetMetadata ("Device"), "Device metadata should be 'redfin'");
+			Assert.AreEqual ("2", device1.GetMetadata ("TransportId"), "TransportId should be '2'");
+
+			// Second device: Emulator
+			var device2 = devices [1];
+			Assert.AreEqual ("emulator-5554", device2.ItemSpec, "Emulator serial should match");
+			Assert.AreEqual ("Emulator", device2.GetMetadata ("Type"), "Type should be Emulator");
+			Assert.AreEqual ("Online", device2.GetMetadata ("Status"), "Status should be Online");
+			Assert.AreEqual ("sdk gphone64 x86 64", device2.GetMetadata ("Description"), "Description should have underscores replaced");
+			Assert.AreEqual ("sdk_gphone64_x86_64", device2.GetMetadata ("Model"), "Model metadata should be 'sdk_gphone64_x86_64'");
+			Assert.AreEqual ("sdk_gphone64_x86_64", device2.GetMetadata ("Product"), "Product metadata should be 'sdk_gphone64_x86_64'");
+			Assert.AreEqual ("emu64xa", device2.GetMetadata ("Device"), "Device metadata should be 'emu64xa'");
+			Assert.AreEqual ("1", device2.GetMetadata ("TransportId"), "TransportId should be '1'");
+		}
+
+		[Test]
 		public void ParseEmptyOutput ()
 		{
 			var task = new GetAvailableAndroidDevices {
