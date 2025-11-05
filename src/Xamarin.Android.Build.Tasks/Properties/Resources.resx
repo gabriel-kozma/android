@@ -1083,21 +1083,4 @@ To use a custom JDK path for a command line build, set the 'JavaSdkDirectory' MS
     <comment>The following are literal names and should not be translated: Gradle, '%(CreateAndroidLibrary)', metadata, 'false'
 {0} - The path to the library output that will be referenced</comment>
   </data>
-  <data name="GAAD0001" xml:space="preserve">
-    <value>No Android devices or emulators found. Please connect a device or start an emulator.</value>
-  </data>
-  <data name="GAAD0002" xml:space="preserve">
-    <value>Available Android devices and emulators:</value>
-  </data>
-  <data name="GAAD0003" xml:space="preserve">
-    <value>  {0}. {1} - {2} ({3})</value>
-    <comment>{0} - Device number/index
-{1} - Device serial/identifier
-{2} - Device description (model name)
-{3} - Device status (Online, Offline, etc.)</comment>
-  </data>
-  <data name="GAAD0004" xml:space="preserve">
-    <value>To specify a device, use: --device {0}</value>
-    <comment>{0} - Device serial/identifier</comment>
-  </data>
 </root>
