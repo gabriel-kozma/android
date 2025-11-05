@@ -180,32 +180,26 @@ public class GetAvailableAndroidDevices : AndroidAdb
     string? GetEmulatorAvdDisplayName (string serial)
     {
         try {
-            var startInfo = new System.Diagnostics.ProcessStartInfo {
-                FileName = ToolExe,
-                Arguments = $"-s {serial} emu avd name",
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                CreateNoWindow = true,
-            };
+            var adbPath = System.IO.Path.Combine (ToolPath, ToolExe);
+            var outputLines = new List<string> ();
 
-            using var process = System.Diagnostics.Process.Start (startInfo);
-            if (process == null)
-                return null;
+            var exitCode = MonoAndroidHelper.RunProcess (
+                adbPath,
+                $"-s {serial} emu avd name",
+                Log,
+                onOutput: (sender, e) => {
+                    if (!string.IsNullOrEmpty (e.Data))
+                        outputLines.Add (e.Data);
+                },
+                logWarningOnFailure: false
+            );
 
-            var output = process.StandardOutput.ReadToEnd ();
-            process.WaitForExit ();
-
-            if (process.ExitCode == 0) {
-                // Output format is: "avd_name\nOK\n"
-                var lines = output.Split (['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
-                if (lines.Length > 0) {
-                    var avdName = lines [0].Trim ();
-                    // Verify it's not the "OK" response
-                    if (!string.IsNullOrEmpty (avdName) && !avdName.Equals ("OK", StringComparison.OrdinalIgnoreCase)) {
-                        // Format the AVD name: replace underscores and hyphens with spaces
-                        return avdName.Replace ('_', ' ').Replace ('-', ' ');
-                    }
+            if (exitCode == 0 && outputLines.Count > 0) {
+                var avdName = outputLines [0].Trim ();
+                // Verify it's not the "OK" response
+                if (!string.IsNullOrEmpty (avdName) && !avdName.Equals ("OK", StringComparison.OrdinalIgnoreCase)) {
+                    // Format the AVD name: replace underscores and hyphens with spaces
+                    return avdName.Replace ('_', ' ').Replace ('-', ' ');
                 }
             }
         } catch (Exception ex) {
