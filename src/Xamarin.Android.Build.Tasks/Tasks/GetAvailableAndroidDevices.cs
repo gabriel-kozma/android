@@ -174,46 +174,10 @@ public class GetAvailableAndroidDevices : AndroidAdb
     }
 
     /// <summary>
-    /// Queries the emulator for its AVD display name using 'adb -s <serial> emu avd name',
-    /// then looks up the display name from the AVD config.ini file.
+    /// Queries the emulator for its AVD name using 'adb -s <serial> emu avd name'
+    /// and formats it as a friendly display name.
     /// </summary>
     string? GetEmulatorAvdDisplayName (string serial)
-    {
-        try {
-            // Query the AVD name from the running emulator
-            var avdName = QueryEmulatorAvdName (serial);
-            if (string.IsNullOrEmpty (avdName))
-                return null;
-
-            // Find the AVD config.ini file
-            var avdHome = GetAvdHome ();
-            if (string.IsNullOrEmpty (avdHome))
-                return null;
-
-            var configPath = System.IO.Path.Combine (avdHome, $"{avdName}.avd", "config.ini");
-            if (!System.IO.File.Exists (configPath))
-                return null;
-
-            // Parse the config.ini file for avd.ini.displayname
-            var lines = System.IO.File.ReadAllLines (configPath);
-            foreach (var line in lines) {
-                if (line.StartsWith ("avd.ini.displayname=", StringComparison.OrdinalIgnoreCase)) {
-                    var displayName = line.Substring ("avd.ini.displayname=".Length).Trim ();
-                    if (!string.IsNullOrEmpty (displayName))
-                        return displayName;
-                }
-            }
-        } catch (Exception ex) {
-            Log.LogMessage (MessageImportance.Low, $"Failed to get AVD display name for {serial}: {ex.Message}");
-        }
-
-        return null;
-    }
-
-    /// <summary>
-    /// Executes 'adb -s <serial> emu avd name' to get the AVD name.
-    /// </summary>
-    string? QueryEmulatorAvdName (string serial)
     {
         try {
             var startInfo = new System.Diagnostics.ProcessStartInfo {
@@ -238,34 +202,15 @@ public class GetAvailableAndroidDevices : AndroidAdb
                 if (lines.Length > 0) {
                     var avdName = lines [0].Trim ();
                     // Verify it's not the "OK" response
-                    if (!string.IsNullOrEmpty (avdName) && !avdName.Equals ("OK", StringComparison.OrdinalIgnoreCase))
-                        return avdName;
+                    if (!string.IsNullOrEmpty (avdName) && !avdName.Equals ("OK", StringComparison.OrdinalIgnoreCase)) {
+                        // Format the AVD name: replace underscores and hyphens with spaces
+                        return avdName.Replace ('_', ' ').Replace ('-', ' ');
+                    }
                 }
             }
         } catch (Exception ex) {
-            Log.LogMessage (MessageImportance.Low, $"Failed to query AVD name for {serial}: {ex.Message}");
+            Log.LogMessage (MessageImportance.Low, $"Failed to get AVD display name for {serial}: {ex.Message}");
         }
-
-        return null;
-    }
-
-    /// <summary>
-    /// Gets the AVD home directory path.
-    /// Checks ANDROID_AVD_HOME environment variable, then falls back to ~/.android/avd
-    /// </summary>
-    string? GetAvdHome ()
-    {
-        var avdHome = Environment.GetEnvironmentVariable ("ANDROID_AVD_HOME");
-        if (!string.IsNullOrEmpty (avdHome) && System.IO.Directory.Exists (avdHome))
-            return avdHome;
-
-        var userHome = Environment.GetFolderPath (Environment.SpecialFolder.UserProfile);
-        if (string.IsNullOrEmpty (userHome))
-            return null;
-
-        avdHome = System.IO.Path.Combine (userHome, ".android", "avd");
-        if (System.IO.Directory.Exists (avdHome))
-            return avdHome;
 
         return null;
     }
