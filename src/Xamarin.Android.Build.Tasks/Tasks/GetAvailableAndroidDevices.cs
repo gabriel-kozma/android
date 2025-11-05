@@ -6,159 +6,158 @@ using System.Text.RegularExpressions;
 using Microsoft.Build.Framework;
 using Microsoft.Build.Utilities;
 
-namespace Xamarin.Android.Tasks
+namespace Xamarin.Android.Tasks;
+
+/// <summary>
+/// MSBuild task that queries available Android devices and emulators using 'adb devices -l'.
+/// Returns a list of devices with metadata for device selection in dotnet run.
+/// </summary>
+public class GetAvailableAndroidDevices : AndroidAdb
 {
-	/// <summary>
-	/// MSBuild task that queries available Android devices and emulators using 'adb devices -l'.
-	/// Returns a list of devices with metadata for device selection in dotnet run.
-	/// </summary>
-	public class GetAvailableAndroidDevices : AndroidAdb
-	{
-		readonly List<string> output = new List<string> ();
+    readonly List<string> output = [];
 
-		[Output]
-		public ITaskItem [] Devices { get; set; } = [];
+    [Output]
+    public ITaskItem [] Devices { get; set; } = [];
 
-		public GetAvailableAndroidDevices ()
-		{
-			Command = "devices";
-			Arguments = "-l";
-		}
+    public GetAvailableAndroidDevices ()
+    {
+        Command = "devices";
+        Arguments = "-l";
+    }
 
-		protected override void LogEventsFromTextOutput (string singleLine, MessageImportance messageImportance)
-		{
-			base.LogEventsFromTextOutput (singleLine, messageImportance);
-			output.Add (singleLine);
-		}
+    protected override void LogEventsFromTextOutput (string singleLine, MessageImportance messageImportance)
+    {
+        base.LogEventsFromTextOutput (singleLine, messageImportance);
+        output.Add (singleLine);
+    }
 
-		protected override void LogToolCommand (string message)
-		{
-			// Suppress command logging for cleaner output
-			Log.LogMessage (MessageImportance.Low, message);
-		}
+    protected override void LogToolCommand (string message)
+    {
+        // Suppress command logging for cleaner output
+        Log.LogMessage (MessageImportance.Low, message);
+    }
 
-		public override bool RunTask ()
-		{
-			if (!base.RunTask ())
-				return false;
+    public override bool RunTask ()
+    {
+        if (!base.RunTask ())
+            return false;
 
-			var devices = ParseAdbDevicesOutput (output);
-			Devices = devices.ToArray ();
+        var devices = ParseAdbDevicesOutput (output);
+        Devices = devices.ToArray ();
 
-			Log.LogMessage (MessageImportance.Low, $"Found {Devices.Length} Android device(s)/emulator(s)");
+        Log.LogMessage (MessageImportance.Low, $"Found {Devices.Length} Android device(s)/emulator(s)");
 
-			return !Log.HasLoggedErrors;
-		}
+        return !Log.HasLoggedErrors;
+    }
 
-	/// <summary>
-	/// Parses the output of 'adb devices -l' command.
-	/// Example output:
-	/// List of devices attached
-	/// emulator-5554          device product:sdk_gphone64_arm64 model:sdk_gphone64_arm64 device:emu64a transport_id:1
-	/// 0A041FDD400327         device usb:1-1 product:raven model:Pixel_6_Pro device:raven transport_id:2
-	/// </summary>
-	List<ITaskItem> ParseAdbDevicesOutput (List<string> lines)
-	{
-		var devices = new List<ITaskItem> ();
+    /// <summary>
+    /// Parses the output of 'adb devices -l' command.
+    /// Example output:
+    /// List of devices attached
+    /// emulator-5554          device product:sdk_gphone64_arm64 model:sdk_gphone64_arm64 device:emu64a transport_id:1
+    /// 0A041FDD400327         device usb:1-1 product:raven model:Pixel_6_Pro device:raven transport_id:2
+    /// </summary>
+    List<ITaskItem> ParseAdbDevicesOutput (List<string> lines)
+    {
+        var devices = new List<ITaskItem> ();
 
-		// Pattern to match device lines: <serial> <state> [key:value ...]
-		// Example: emulator-5554          device product:sdk_gphone64_arm64 model:sdk_gphone64_arm64
-		var devicePattern = new Regex (@"^([^\s]+)\s+(device|offline|unauthorized|no permissions)\s*(.*)$", RegexOptions.Compiled);
+        // Pattern to match device lines: <serial> <state> [key:value ...]
+        // Example: emulator-5554          device product:sdk_gphone64_arm64 model:sdk_gphone64_arm64
+        var devicePattern = new Regex (@"^([^\s]+)\s+(device|offline|unauthorized|no permissions)\s*(.*)$", RegexOptions.Compiled);
 
-		foreach (var line in lines) {
-				// Skip the header line "List of devices attached"
-				if (line.Contains ("List of devices") || string.IsNullOrWhiteSpace (line))
-					continue;
+        foreach (var line in lines) {
+            // Skip the header line "List of devices attached"
+            if (line.Contains ("List of devices") || string.IsNullOrWhiteSpace (line))
+                continue;
 
-				var match = devicePattern.Match (line);
-				if (!match.Success)
-					continue;
+            var match = devicePattern.Match (line);
+            if (!match.Success)
+                continue;
 
-				var serial = match.Groups [1].Value.Trim ();
-				var state = match.Groups [2].Value.Trim ();
-				var properties = match.Groups [3].Value.Trim ();
+            var serial = match.Groups [1].Value.Trim ();
+            var state = match.Groups [2].Value.Trim ();
+            var properties = match.Groups [3].Value.Trim ();
 
-				// Parse key:value pairs from the properties string
-				var propDict = new Dictionary<string, string> (StringComparer.OrdinalIgnoreCase);
-				if (!string.IsNullOrWhiteSpace (properties)) {
-					// Split by whitespace and parse key:value pairs
-					var pairs = properties.Split (new [] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-					foreach (var pair in pairs) {
-						var colonIndex = pair.IndexOf (':');
-						if (colonIndex > 0 && colonIndex < pair.Length - 1) {
-							var key = pair.Substring (0, colonIndex);
-							var value = pair.Substring (colonIndex + 1);
-							propDict [key] = value;
-						}
-					}
-				}
+            // Parse key:value pairs from the properties string
+            var propDict = new Dictionary<string, string> (StringComparer.OrdinalIgnoreCase);
+            if (!string.IsNullOrWhiteSpace (properties)) {
+                // Split by whitespace and parse key:value pairs
+                var pairs = properties.Split ([' '], StringSplitOptions.RemoveEmptyEntries);
+                foreach (var pair in pairs) {
+                    var colonIndex = pair.IndexOf (':');
+                    if (colonIndex > 0 && colonIndex < pair.Length - 1) {
+                        var key = pair.Substring (0, colonIndex);
+                        var value = pair.Substring (colonIndex + 1);
+                        propDict [key] = value;
+                    }
+                }
+            }
 
-				// Determine device type: Emulator or Device
-				var deviceType = serial.StartsWith ("emulator-", StringComparison.OrdinalIgnoreCase) ? "Emulator" : "Device";
+            // Determine device type: Emulator or Device
+            var deviceType = serial.StartsWith ("emulator-", StringComparison.OrdinalIgnoreCase) ? "Emulator" : "Device";
 
-				// Build a friendly description
-				var description = BuildDeviceDescription (serial, propDict, deviceType);
+            // Build a friendly description
+            var description = BuildDeviceDescription (serial, propDict, deviceType);
 
-				// Map adb state to device status
-				var status = MapAdbStateToStatus (state);
+            // Map adb state to device status
+            var status = MapAdbStateToStatus (state);
 
-				// Create the MSBuild item
-				var item = new TaskItem (serial);
-				item.SetMetadata ("Description", description);
-				item.SetMetadata ("Type", deviceType);
-				item.SetMetadata ("Status", status);
+            // Create the MSBuild item
+            var item = new TaskItem (serial);
+            item.SetMetadata ("Description", description);
+            item.SetMetadata ("Type", deviceType);
+            item.SetMetadata ("Status", status);
 
-				// Add optional metadata for additional information
-				if (propDict.TryGetValue ("model", out var model))
-					item.SetMetadata ("Model", model);
-				if (propDict.TryGetValue ("product", out var product))
-					item.SetMetadata ("Product", product);
-				if (propDict.TryGetValue ("device", out var device))
-					item.SetMetadata ("Device", device);
-				if (propDict.TryGetValue ("transport_id", out var transportId))
-					item.SetMetadata ("TransportId", transportId);
+            // Add optional metadata for additional information
+            if (propDict.TryGetValue ("model", out var model))
+                item.SetMetadata ("Model", model);
+            if (propDict.TryGetValue ("product", out var product))
+                item.SetMetadata ("Product", product);
+            if (propDict.TryGetValue ("device", out var device))
+                item.SetMetadata ("Device", device);
+            if (propDict.TryGetValue ("transport_id", out var transportId))
+                item.SetMetadata ("TransportId", transportId);
 
-				devices.Add (item);
-			}
+            devices.Add (item);
+        }
 
-			return devices;
-		}
+        return devices;
+    }
 
-		private string BuildDeviceDescription (string serial, Dictionary<string, string> properties, string deviceType)
-		{
-			// Try to build a human-friendly description
-			// Priority: model > product > device > serial
+    static string BuildDeviceDescription (string serial, Dictionary<string, string> properties, string deviceType)
+    {
+        // Try to build a human-friendly description
+        // Priority: model > product > device > serial
 
-			if (properties.TryGetValue ("model", out var model) && !string.IsNullOrEmpty (model)) {
-				// Clean up model name - replace underscores with spaces
-				model = model.Replace ('_', ' ');
-				return model;
-			}
+        if (properties.TryGetValue ("model", out var model) && !string.IsNullOrEmpty (model)) {
+            // Clean up model name - replace underscores with spaces
+            model = model.Replace ('_', ' ');
+            return model;
+        }
 
-			if (properties.TryGetValue ("product", out var product) && !string.IsNullOrEmpty (product)) {
-				product = product.Replace ('_', ' ');
-				return product;
-			}
+        if (properties.TryGetValue ("product", out var product) && !string.IsNullOrEmpty (product)) {
+            product = product.Replace ('_', ' ');
+            return product;
+        }
 
-			if (properties.TryGetValue ("device", out var device) && !string.IsNullOrEmpty (device)) {
-				device = device.Replace ('_', ' ');
-				return device;
-			}
+        if (properties.TryGetValue ("device", out var device) && !string.IsNullOrEmpty (device)) {
+            device = device.Replace ('_', ' ');
+            return device;
+        }
 
-			// Fallback to serial number
-			return serial;
-		}
+        // Fallback to serial number
+        return serial;
+    }
 
-		private string MapAdbStateToStatus (string adbState)
-		{
-			// Map adb device states to the spec's status values
-			return adbState.ToLowerInvariant () switch {
-				"device" => "Online",
-				"offline" => "Offline",
-				"unauthorized" => "Unauthorized",
-				"no permissions" => "NoPermissions",
-				_ => "Unknown",
-			};
-		}
-	}
+    static string MapAdbStateToStatus (string adbState)
+    {
+        // Map adb device states to the spec's status values
+        return adbState.ToLowerInvariant () switch {
+            "device" => "Online",
+            "offline" => "Offline",
+            "unauthorized" => "Unauthorized",
+            "no permissions" => "NoPermissions",
+            _ => "Unknown",
+        };
+    }
 }
