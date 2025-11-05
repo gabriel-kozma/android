@@ -14,6 +14,10 @@ namespace Xamarin.Android.Tasks;
 /// </summary>
 public class GetAvailableAndroidDevices : AndroidAdb
 {
+    // Pattern to match device lines: <serial> <state> [key:value ...]
+    // Example: emulator-5554          device product:sdk_gphone64_arm64 model:sdk_gphone64_arm64
+    static readonly Regex AdbDevicesRegex = new(@"^([^\s]+)\s+(device|offline|unauthorized|no permissions)\s*(.*)$", RegexOptions.Compiled);
+
     readonly List<string> output = [];
 
     [Output]
@@ -61,16 +65,12 @@ public class GetAvailableAndroidDevices : AndroidAdb
     {
         var devices = new List<ITaskItem> ();
 
-        // Pattern to match device lines: <serial> <state> [key:value ...]
-        // Example: emulator-5554          device product:sdk_gphone64_arm64 model:sdk_gphone64_arm64
-        var devicePattern = new Regex (@"^([^\s]+)\s+(device|offline|unauthorized|no permissions)\s*(.*)$", RegexOptions.Compiled);
-
         foreach (var line in lines) {
             // Skip the header line "List of devices attached"
             if (line.Contains ("List of devices") || string.IsNullOrWhiteSpace (line))
                 continue;
 
-            var match = devicePattern.Match (line);
+            var match = AdbDevicesRegex.Match (line);
             if (!match.Success)
                 continue;
 
