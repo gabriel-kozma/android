@@ -1,6 +1,7 @@
 using Microsoft.Build.Framework;
 using NUnit.Framework;
 using System.Collections.Generic;
+using System.Reflection;
 using Xamarin.Android.Tasks;
 
 namespace Xamarin.Android.Build.Tests
@@ -40,9 +41,9 @@ namespace Xamarin.Android.Build.Tests
 		/// <summary>
 		/// Helper method to invoke the private ParseAdbDevicesOutput method via reflection
 		/// </summary>
-		ITaskItem [] ParseAdbDevicesOutput (GetAvailableAndroidDevices task, List<string> lines)
+		ITaskItem [] ParseAdbDevicesOutput (MockGetAvailableAndroidDevices task, List<string> lines)
 		{
-			var method = typeof (GetAvailableAndroidDevices).GetMethod ("ParseAdbDevicesOutput", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+			var method = typeof (MockGetAvailableAndroidDevices).GetMethod ("ParseAdbDevicesOutput", BindingFlags.NonPublic | BindingFlags.Instance);
 			Assert.IsNotNull (method, "ParseAdbDevicesOutput method should exist");
 			var result = (List<ITaskItem>) method.Invoke (task, [lines]);
 			return result.ToArray ();
@@ -92,7 +93,7 @@ namespace Xamarin.Android.Build.Tests
 		[Test]
 		public void ParseEmptyOutput ()
 		{
-			var task = new GetAvailableAndroidDevices {
+			var task = new MockGetAvailableAndroidDevices {
 				BuildEngine = engine,
 			};
 
@@ -133,7 +134,7 @@ namespace Xamarin.Android.Build.Tests
 		[Test]
 		public void ParseSinglePhysicalDevice ()
 		{
-			var task = new GetAvailableAndroidDevices {
+			var task = new MockGetAvailableAndroidDevices {
 				BuildEngine = engine,
 			};
 
@@ -213,7 +214,7 @@ namespace Xamarin.Android.Build.Tests
 		[Test]
 		public void ParseUnauthorizedDevice ()
 		{
-			var task = new GetAvailableAndroidDevices {
+			var task = new MockGetAvailableAndroidDevices {
 				BuildEngine = engine,
 			};
 
@@ -234,7 +235,7 @@ namespace Xamarin.Android.Build.Tests
 		[Test]
 		public void ParseNoPermissionsDevice ()
 		{
-			var task = new GetAvailableAndroidDevices {
+			var task = new MockGetAvailableAndroidDevices {
 				BuildEngine = engine,
 			};
 
@@ -254,7 +255,7 @@ namespace Xamarin.Android.Build.Tests
 		[Test]
 		public void ParseDeviceWithMinimalMetadata ()
 		{
-			var task = new GetAvailableAndroidDevices {
+			var task = new MockGetAvailableAndroidDevices {
 				BuildEngine = engine,
 			};
 
@@ -351,7 +352,7 @@ namespace Xamarin.Android.Build.Tests
 		[Test]
 		public void ParseDeviceWithSpecialCharacters ()
 		{
-			var task = new GetAvailableAndroidDevices {
+			var task = new MockGetAvailableAndroidDevices {
 				BuildEngine = engine,
 			};
 
@@ -372,7 +373,7 @@ namespace Xamarin.Android.Build.Tests
 		[Test]
 		public void DescriptionPriorityOrder ()
 		{
-			var task = new GetAvailableAndroidDevices {
+			var task = new MockGetAvailableAndroidDevices {
 				BuildEngine = engine,
 			};
 
