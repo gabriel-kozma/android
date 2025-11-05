@@ -188,8 +188,10 @@ public class GetAvailableAndroidDevices : AndroidAdb
                 $"-s {serial} emu avd name",
                 Log,
                 onOutput: (sender, e) => {
-                    if (!string.IsNullOrEmpty (e.Data))
+                    if (!string.IsNullOrEmpty (e.Data)) {
                         outputLines.Add (e.Data);
+                        base.LogEventsFromTextOutput (e.Data, MessageImportance.Normal);
+                    }
                 },
                 logWarningOnFailure: false
             );
@@ -198,8 +200,8 @@ public class GetAvailableAndroidDevices : AndroidAdb
                 var avdName = outputLines [0].Trim ();
                 // Verify it's not the "OK" response
                 if (!string.IsNullOrEmpty (avdName) && !avdName.Equals ("OK", StringComparison.OrdinalIgnoreCase)) {
-                    // Format the AVD name: replace underscores and hyphens with spaces
-                    return avdName.Replace ('_', ' ').Replace ('-', ' ');
+                    // Format the AVD name: replace underscores with spaces
+                    return avdName.Replace ('_', ' ');
                 }
             }
         } catch (Exception ex) {
