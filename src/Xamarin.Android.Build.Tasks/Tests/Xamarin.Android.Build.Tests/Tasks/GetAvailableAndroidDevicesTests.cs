@@ -20,6 +20,24 @@ namespace Xamarin.Android.Build.Tests
 		}
 
 		/// <summary>
+		/// Mock version of GetAvailableAndroidDevices that returns known AVD names
+		/// </summary>
+		class MockGetAvailableAndroidDevices : GetAvailableAndroidDevices
+		{
+			readonly Dictionary<string, string> AvdNames = new () {
+				{ "emulator-5554", "Pixel 7 - API 35" },
+				{ "emulator-5556", "Pixel 9 Pro XL - API 36" }
+			};
+
+			protected override string? GetEmulatorAvdDisplayName (string serial)
+			{
+				if (AvdNames.TryGetValue (serial, out var name))
+					return name;
+				return null;
+			}
+		}
+
+		/// <summary>
 		/// Helper method to invoke the private ParseAdbDevicesOutput method via reflection
 		/// </summary>
 		ITaskItem [] ParseAdbDevicesOutput (GetAvailableAndroidDevices task, List<string> lines)
@@ -33,7 +51,7 @@ namespace Xamarin.Android.Build.Tests
 		[Test]
 		public void ParseRealWorldData ()
 		{
-			var task = new GetAvailableAndroidDevices {
+			var task = new MockGetAvailableAndroidDevices {
 				BuildEngine = engine,
 			};
 
@@ -59,12 +77,12 @@ namespace Xamarin.Android.Build.Tests
 			Assert.AreEqual ("redfin", device1.GetMetadata ("Device"), "Device metadata should be 'redfin'");
 			Assert.AreEqual ("2", device1.GetMetadata ("TransportId"), "TransportId should be '2'");
 
-			// Second device: Emulator
+			// Second device: Emulator - should have AVD name replacement applied
 			var device2 = devices [1];
 			Assert.AreEqual ("emulator-5554", device2.ItemSpec, "Emulator serial should match");
 			Assert.AreEqual ("Emulator", device2.GetMetadata ("Type"), "Type should be Emulator");
 			Assert.AreEqual ("Online", device2.GetMetadata ("Status"), "Status should be Online");
-			Assert.AreEqual ("sdk gphone64 x86 64", device2.GetMetadata ("Description"), "Description should have underscores replaced");
+			Assert.AreEqual ("Pixel 7 - API 35", device2.GetMetadata ("Description"), "Description should be replaced with AVD name");
 			Assert.AreEqual ("sdk_gphone64_x86_64", device2.GetMetadata ("Model"), "Model metadata should be 'sdk_gphone64_x86_64'");
 			Assert.AreEqual ("sdk_gphone64_x86_64", device2.GetMetadata ("Product"), "Product metadata should be 'sdk_gphone64_x86_64'");
 			Assert.AreEqual ("emu64xa", device2.GetMetadata ("Device"), "Device metadata should be 'emu64xa'");
@@ -91,7 +109,7 @@ namespace Xamarin.Android.Build.Tests
 		[Test]
 		public void ParseSingleEmulator ()
 		{
-			var task = new GetAvailableAndroidDevices {
+			var task = new MockGetAvailableAndroidDevices {
 				BuildEngine = engine,
 			};
 
@@ -107,7 +125,7 @@ namespace Xamarin.Android.Build.Tests
 			Assert.AreEqual ("emulator-5554", device.ItemSpec, "Device serial should match");
 			Assert.AreEqual ("Emulator", device.GetMetadata ("Type"), "Type should be Emulator");
 			Assert.AreEqual ("Online", device.GetMetadata ("Status"), "Status should be Online");
-			Assert.AreEqual ("sdk gphone64 arm64", device.GetMetadata ("Description"), "Description should be cleaned up");
+			Assert.AreEqual ("Pixel 7 - API 35", device.GetMetadata ("Description"), "Description should be replaced with AVD name");
 			Assert.AreEqual ("sdk_gphone64_arm64", device.GetMetadata ("Model"), "Model metadata should be present");
 			Assert.AreEqual ("1", device.GetMetadata ("TransportId"), "TransportId should be present");
 		}
@@ -140,7 +158,7 @@ namespace Xamarin.Android.Build.Tests
 		[Test]
 		public void ParseMultipleDevices ()
 		{
-			var task = new GetAvailableAndroidDevices {
+			var task = new MockGetAvailableAndroidDevices {
 				BuildEngine = engine,
 			};
 
@@ -158,20 +176,23 @@ namespace Xamarin.Android.Build.Tests
 			Assert.AreEqual ("emulator-5554", devices [0].ItemSpec);
 			Assert.AreEqual ("Emulator", devices [0].GetMetadata ("Type"));
 			Assert.AreEqual ("Online", devices [0].GetMetadata ("Status"));
+			Assert.AreEqual ("Pixel 7 - API 35", devices [0].GetMetadata ("Description"), "Emulator should have AVD name");
 
 			Assert.AreEqual ("emulator-5556", devices [1].ItemSpec);
 			Assert.AreEqual ("Emulator", devices [1].GetMetadata ("Type"));
 			Assert.AreEqual ("Online", devices [1].GetMetadata ("Status"));
+			Assert.AreEqual ("Pixel 9 Pro XL - API 36", devices [1].GetMetadata ("Description"), "Emulator should have AVD name");
 
 			Assert.AreEqual ("0A041FDD400327", devices [2].ItemSpec);
 			Assert.AreEqual ("Device", devices [2].GetMetadata ("Type"));
 			Assert.AreEqual ("Online", devices [2].GetMetadata ("Status"));
+			Assert.AreEqual ("Pixel 6 Pro", devices [2].GetMetadata ("Description"), "Physical device should use model name");
 		}
 
 		[Test]
 		public void ParseOfflineDevice ()
 		{
-			var task = new GetAvailableAndroidDevices {
+			var task = new MockGetAvailableAndroidDevices {
 				BuildEngine = engine,
 			};
 
@@ -186,6 +207,7 @@ namespace Xamarin.Android.Build.Tests
 			var device = devices [0];
 			Assert.AreEqual ("emulator-5554", device.ItemSpec);
 			Assert.AreEqual ("Offline", device.GetMetadata ("Status"), "Status should be Offline");
+			Assert.AreEqual ("Pixel 7 - API 35", device.GetMetadata ("Description"), "Offline emulator should still get AVD name");
 		}
 
 		[Test]
@@ -254,7 +276,7 @@ namespace Xamarin.Android.Build.Tests
 		[Test]
 		public void ParseDeviceWithProductOnly ()
 		{
-			var task = new GetAvailableAndroidDevices {
+			var task = new MockGetAvailableAndroidDevices {
 				BuildEngine = engine,
 			};
 
@@ -267,14 +289,14 @@ namespace Xamarin.Android.Build.Tests
 
 			Assert.AreEqual (1, devices.Length, "Should return one device");
 			var device = devices [0];
-			Assert.AreEqual ("aosp x86 64", device.GetMetadata ("Description"), "Description should use product name with cleaned underscores");
+			Assert.AreEqual ("Pixel 7 - API 35", device.GetMetadata ("Description"), "Emulator should get AVD name replacement");
 			Assert.AreEqual ("aosp_x86_64", device.GetMetadata ("Product"));
 		}
 
 		[Test]
 		public void ParseInvalidLines ()
 		{
-			var task = new GetAvailableAndroidDevices {
+			var task = new MockGetAvailableAndroidDevices {
 				BuildEngine = engine,
 			};
 
@@ -292,12 +314,13 @@ namespace Xamarin.Android.Build.Tests
 
 			Assert.AreEqual (1, devices.Length, "Should only return valid device lines");
 			Assert.AreEqual ("emulator-5554", devices [0].ItemSpec);
+			Assert.AreEqual ("Pixel 7 - API 35", devices [0].GetMetadata ("Description"), "Emulator should have AVD name");
 		}
 
 		[Test]
 		public void ParseMixedDeviceStates ()
 		{
-			var task = new GetAvailableAndroidDevices {
+			var task = new MockGetAvailableAndroidDevices {
 				BuildEngine = engine,
 			};
 
@@ -314,10 +337,10 @@ namespace Xamarin.Android.Build.Tests
 			Assert.AreEqual (4, devices.Length, "Should return all devices regardless of state");
 
 			Assert.AreEqual ("Online", devices [0].GetMetadata ("Status"));
-			Assert.AreEqual ("Pixel 7", devices [0].GetMetadata ("Description"));
+			Assert.AreEqual ("Pixel 7 - API 35", devices [0].GetMetadata ("Description"), "Emulator should have AVD name");
 
 			Assert.AreEqual ("Offline", devices [1].GetMetadata ("Status"));
-			Assert.AreEqual ("emulator-5556", devices [1].GetMetadata ("Description"), "Offline device should fall back to serial");
+			Assert.AreEqual ("Pixel 9 Pro XL - API 36", devices [1].GetMetadata ("Description"), "Offline emulator should still get AVD name");
 
 			Assert.AreEqual ("Online", devices [2].GetMetadata ("Status"));
 			Assert.AreEqual ("Pixel 6 Pro", devices [2].GetMetadata ("Description"));

@@ -177,7 +177,7 @@ public class GetAvailableAndroidDevices : AndroidAdb
     /// Queries the emulator for its AVD name using 'adb -s <serial> emu avd name'
     /// and formats it as a friendly display name.
     /// </summary>
-    string? GetEmulatorAvdDisplayName (string serial)
+    protected virtual string? GetEmulatorAvdDisplayName (string serial)
     {
         try {
             var adbPath = System.IO.Path.Combine (ToolPath, ToolExe);
